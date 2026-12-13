@@ -8,7 +8,7 @@ Thu thap du lieu on-chain BTC theo nhom vi (mien phi, chi dung thu vien chuan).
 
 Cach chay:
   python3 fetch_data.py              # them moc hom nay + cap nhat gia
-  python3 fetch_data.py --backfill   # chay 1 lan dau: lay them lich su moi thang tu 2014
+  python3 fetch_data.py --backfill   # lay them lich su moi thang tu 2017 (moi lan toi da 5 phut)
 
 Ket qua nam trong thu muc data/: cohorts.json, price.json, meta.json
 """
@@ -29,7 +29,7 @@ HEAD = {
 }
 # Nhom: 0 Tom <1 | 1 Cua 1-10 | 2 Ca 10-100 | 3 Ca map 100-1k | 4 Ca voi 1k-10k | 5 Khong lo >10k
 BOUNDS = [1, 10, 100, 1000, 10000]
-BACKFILL_MINUTES = 15   # moi lan chay chi lay lich su toi da 15 phut
+BACKFILL_MINUTES = 5    # moi lan chay chi lay lich su toi da 5 phut, lay dan moi ngay
 RANGE = re.compile(r"[\[\(]\s*([\d,\.]+)\s*-\s*([\d,\.]+)\s*[\)\]]")
 
 
@@ -117,7 +117,7 @@ def snapshot_today(snaps):
 
 def backfill(snaps):
     cdx = ("https://web.archive.org/cdx/search/cdx?url=bitinfocharts.com/top-100-richest-bitcoin-addresses.html"
-           "&output=json&from=2014&filter=statuscode:200&collapse=timestamp:6&fl=timestamp")
+           "&output=json&from=2017&filter=statuscode:200&collapse=timestamp:6&fl=timestamp")
     rows = json.loads(get(cdx, 60))[1:]
     have = {s["d"][:7] for s in snaps}
     print("Wayback co", len(rows), "thang")
@@ -142,7 +142,7 @@ def backfill(snaps):
             print("  +", day, c)
         else:
             print("  bo qua", day, "(khong doc duoc bang)")
-        time.sleep(1.5)
+        time.sleep(3)
     print("Da them", added, "moc lich su")
     return snaps
 
