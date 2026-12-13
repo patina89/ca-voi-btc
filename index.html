@@ -1,0 +1,256 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Cá voi gom hay xả</title>
+<meta name="claude:search" content="Bảng theo dõi on-chain Bitcoin dài hạn: đường giá BTC theo tuần được tô màu theo việc từng nhóm ví (tôm, cua, cá, cá mập, cá voi, cá voi khổng lồ) đang gom hay xả, kèm thanh trạng thái cho 6 nhóm. Kéo trên biểu đồ để tua lại từng tuần, chọn khung 3 tháng, 1 năm, chu kỳ này hoặc từ 2019. Giao diện tối kiểu trang phân tích on-chain.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0b0f14;--panel:#131920;--line:#222b35;--ink:#eef2f6;--mute:#8b96a3;--gom:#b6f23d;--xa:#ff4d6a;--out:#6c7683}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Be Vietnam Pro",system-ui,sans-serif;overflow-x:clip}
+main{max-width:1240px;margin:0 auto;padding:20px 16px 48px;display:grid;gap:16px}
+button{font:inherit;color:inherit;cursor:pointer}
+:focus-visible{outline:2px solid var(--gom);outline-offset:2px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:22px;padding:18px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+h1{font-size:clamp(30px,6vw,48px);line-height:1.05;margin:6px 0 10px;font-weight:700}
+.lead{color:var(--mute);margin:0 0 16px;max-width:70ch;font-size:17px}
+.lead b{color:var(--ink)}
+.kpis{display:flex;flex-wrap:wrap;gap:10px 32px}
+.kpis div{display:grid}
+.kpis span{color:var(--mute);font-size:13px}
+.kpis strong{font-size:26px;font-weight:600}
+#sample{display:none;background:#33260d;color:#ffd58a;border-radius:12px;padding:10px 14px;font-size:14px;margin-bottom:12px}
+</style>
+<header>
+<div id="sample">Đây là dữ liệu minh hoạ để xem giao diện, không phải số liệu thật. Số liệu thật sẽ có sau khi chạy fetch_data.py.</div>
+<h1>Cá voi đang gom hay xả?</h1>
+<p class="lead" id="lead">Đang tải dữ liệu…</p>
+<div class="kpis">
+<div><span>Giá BTC tuần này</span><strong id="kPrice">–</strong></div>
+<div><span>Nhóm đang gom</span><strong id="kGom">–</strong></div>
+<div><span>Dữ liệu cập nhật</span><strong id="kUpd">–</strong></div>
+</div>
+</header>
+
+<style>
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pill{border:1px solid var(--line);background:transparent;border-radius:999px;padding:9px 16px;min-height:44px;font-weight:600;font-size:15px}
+.pill[aria-pressed=true]{background:var(--ink);color:#0b0f14;border-color:var(--ink)}
+.lab{color:var(--mute);font-size:14px;margin-right:4px}
+#chart{width:100%;height:clamp(250px,42vw,390px);display:block;touch-action:pan-y;margin-top:14px;user-select:none;-webkit-user-select:none}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;color:var(--mute);font-size:14px;margin-top:6px}
+.legend i{display:inline-block;width:18px;height:4px;border-radius:2px;vertical-align:middle;margin-right:6px}
+#cap{margin:14px 0 0;font-weight:600;font-size:17px}
+</style>
+<section class="card">
+<div class="row" id="ranges"></div>
+<div class="row" style="margin-top:12px"><span class="lab">Tô màu đường giá theo:</span><span class="row" id="chips"></span></div>
+<svg id="chart" tabindex="0" role="img" aria-label="Giá BTC theo tuần, tô màu theo trạng thái gom hoặc xả"></svg>
+<div class="legend"><span><i style="background:var(--gom)"></i>Gom</span><span><i style="background:var(--xa)"></i>Xả</span><span><i style="background:var(--out)"></i>Đứng ngoài / chưa có dữ liệu</span><span>Kéo trên biểu đồ để tua lại từng tuần</span></div>
+<p id="cap"></p>
+</section>
+
+<style>
+.bh,.br{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,3fr) minmax(0,1fr);gap:14px;align-items:center}
+.bh{font-size:14px;font-weight:600;padding-bottom:8px}
+.bh div{display:flex;justify-content:space-between}
+.br{padding:14px 0;border-top:1px solid var(--line)}
+.br b{display:block;font-size:17px;line-height:1.3}
+.br small{color:var(--mute);font-size:13px}
+.track{position:relative;height:30px;border-radius:999px;background:linear-gradient(90deg,#3b1a23,#1a2028 50%,#232f17)}
+.track::after{content:"";position:absolute;left:50%;top:5px;bottom:5px;width:1px;background:#4a5562}
+.fill{position:absolute;top:7px;bottom:7px;border-radius:999px}
+.dot{position:absolute;top:50%;width:20px;height:20px;margin:-10px 0 0 -10px;border-radius:50%;background:#fff;border:4px solid currentColor}
+.st{text-align:right;font-weight:700;font-size:15px}
+#when{color:var(--mute);font-size:14px;margin:0 0 10px}
+@media(max-width:600px){.bh{display:none}.br{grid-template-columns:minmax(0,1fr) auto;gap:8px 12px}.br .track{grid-column:1/-1}}
+</style>
+<section class="card">
+<p id="when"></p>
+<div class="bh"><span></span><div><span style="color:var(--xa)">◀ Xả</span><span style="color:var(--mute)">Đứng ngoài</span><span style="color:var(--gom)">Gom ▶</span></div><span></span></div>
+<div id="bars"></div>
+</section>
+
+<style>
+.note{color:var(--mute);font-size:14px;max-width:80ch}
+.note b{color:var(--ink)}
+</style>
+<section class="note">
+<p><b>Cách tính.</b> Mỗi ngày lấy tổng số BTC của từng nhóm ví theo số dư từ bảng phân bố của BitInfoCharts; lịch sử cũ lấy từ các bản lưu trên Wayback Machine. Điểm gom/xả là mức thay đổi số BTC của nhóm trong khoảng 30 ngày, so với mức dao động bình thường của chính nhóm đó. Giá đóng cửa tuần lấy từ Kraken.</p>
+<p><b>Giới hạn.</b> Số liệu tính theo từng địa chỉ ví, không gộp theo người sở hữu như Glassnode. Ví lạnh của sàn giao dịch rơi vào nhóm cá voi và cá voi khổng lồ, nên khi sàn chuyển ví, hai nhóm này có thể đổi màu giả. Chỉ dùng để xem xu hướng dài hạn.</p>
+</section>
+</main>
+
+<script>
+{
+const DAY=864e5, GOM='#b6f23d', XA='#ff4d6a', OUT='#6c7683';
+const G=[
+ {n:'Cá voi khổng lồ',r:'Trên 10.000 BTC',i:5},
+ {n:'Cá voi',r:'1.000–10.000 BTC',i:4},
+ {n:'Cá mập',r:'100–1.000 BTC',i:3},
+ {n:'Cá',r:'10–100 BTC',i:2},
+ {n:'Cua',r:'1–10 BTC',i:1},
+ {n:'Tôm',r:'Dưới 1 BTC',i:0}];
+const ts=s=>Date.parse(s+'T00:00:00Z');
+const RG=[['3 tháng',()=>Date.now()-92*DAY],['1 năm',()=>Date.now()-365*DAY],['Chu kỳ này',()=>ts('2024-04-20')],['Từ 2019',()=>ts('2019-01-01')],['Tất cả',()=>0]];
+const $=id=>document.getElementById(id);
+const money=n=>Math.round(n).toLocaleString('vi-VN');
+const fd=t=>{const d=new Date(t);return String(d.getUTCDate()).padStart(2,'0')+'/'+String(d.getUTCMonth()+1).padStart(2,'0')+'/'+d.getUTCFullYear()};
+const LBL=s=>s==null?'Chưa có dữ liệu':s>=.5?'Gom mạnh':s>=.15?'Gom':s<=-.5?'Xả mạnh':s<=-.15?'Xả':'Đứng ngoài';
+const COL=s=>s==null?OUT:s>=.15?GOM:s<=-.15?XA:OUT;
+let P=[],S=[],SC=[],range=2,coh=0,sel=0,view=[],geo=null;
+
+function scores(){
+  const raw=S.map((s,k)=>{
+    if(!k)return null;
+    let j=0;const target=s.t-28*DAY;
+    for(let m=k-1;m>=0;m--){if(S[m].t<=target){j=m;break}}
+    const days=(s.t-S[j].t)/DAY;
+    if(days<7)return null;
+    return s.c.map((v,i)=>S[j].c[i]?(v-S[j].c[i])/S[j].c[i]*100*30/days:0);
+  });
+  const sd=[0,1,2,3,4,5].map(i=>{
+    const a=raw.filter(Boolean).map(r=>Math.abs(r[i])).sort((x,y)=>x-y);
+    return a.length?(a[Math.floor(a.length/2)]*1.4826||1):1;
+  });
+  SC=raw.map(r=>r&&r.map((v,i)=>Math.max(-1,Math.min(1,v/(2*sd[i])))));
+}
+function snapAt(t){
+  let lo=0,hi=S.length-1,r=-1;
+  while(lo<=hi){const m=(lo+hi)>>1;if(S[m].t<=t){r=m;lo=m+1}else hi=m-1}
+  return r>=0&&t-S[r].t<=45*DAY&&SC[r]?r:-1;
+}
+const sOf=(q,gi)=>q.k>=0?SC[q.k][gi]:null;
+
+function nice(x){const p=10**Math.floor(Math.log10(x)),f=x/p;return (f<=1?1:f<=2?2:f<=2.5?2.5:f<=5?5:10)*p}
+function draw(){
+  const svg=$('chart'),W=svg.clientWidth,H=svg.clientHeight;
+  if(!W||view.length<2){svg.innerHTML='';return}
+  const pr=W<500?54:70,pt=14,pb=30,w=W-pr,h=H-pt-pb;
+  const ps=view.map(q=>q.p),mn=Math.min(...ps),mx=Math.max(...ps),lg=mx/mn>6;
+  let lo,hi,ticks=[];
+  if(lg){
+    lo=mn*.85;hi=mx*1.12;
+    for(let e=Math.floor(Math.log10(lo));e<=Math.ceil(Math.log10(hi));e++)for(const k of [1,2,5]){const v=k*10**e;if(v>=lo&&v<=hi)ticks.push(v)}
+    if(ticks.length>7)ticks=ticks.filter(v=>String(v)[0]==='1');
+  }else{
+    const pad=(mx-mn)*.1||mx*.05;lo=Math.max(0,mn-pad);hi=mx+pad;
+    const st=nice((hi-lo)/4);
+    for(let v=Math.ceil(lo/st)*st;v<=hi;v+=st)ticks.push(v);
+  }
+  const f=lg?Math.log:v=>v,A=f(lo),B=f(hi);
+  const y=v=>pt+h-(f(v)-A)/(B-A)*h, x=i=>10+i/(view.length-1)*(w-20);
+  geo={w};
+  let o='';
+  for(const v of ticks){const yy=y(v).toFixed(1);o+=`<line x1="0" x2="${w}" y1="${yy}" y2="${yy}" stroke="#222b35"/><text x="${w+8}" y="${+yy+4}" fill="#8b96a3" font-size="12">${money(v)}</text>`}
+  const months=(view.at(-1).t-view[0].t)/DAY/30.4,step=[1,2,3,6,12,24,48].find(m=>months/m<=6)||48;
+  let pm=-1;
+  view.forEach((q,i)=>{const d=new Date(q.t),mi=d.getUTCFullYear()*12+d.getUTCMonth();
+    if(pm>=0&&mi!==pm&&mi%step===0&&x(i)<w-24&&x(i)>20)o+=`<text x="${x(i).toFixed(1)}" y="${H-8}" fill="#8b96a3" font-size="12" text-anchor="middle">T${d.getUTCMonth()+1}/${String(d.getUTCFullYear()).slice(2)}</text>`;
+    pm=mi});
+  const gi=G[coh].i,pt2=i=>x(i).toFixed(1)+','+y(view[i].p).toFixed(1);
+  let cur=null,d='';
+  const flush=()=>{if(d)o+=`<path d="${d}" fill="none" stroke="${cur}" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/>`};
+  for(let i=1;i<view.length;i++){const c=COL(sOf(view[i],gi));if(c!==cur){flush();cur=c;d='M'+pt2(i-1)}d+=' L'+pt2(i)}
+  flush();
+  const sx=x(sel).toFixed(1),sy=y(view[sel].p).toFixed(1);
+  o+=`<line x1="${sx}" x2="${sx}" y1="${pt}" y2="${pt+h}" stroke="#eef2f6" stroke-width="2"/><circle cx="${sx}" cy="${sy}" r="9" fill="#fff" stroke="${COL(sOf(view[sel],gi))}" stroke-width="5"/>`;
+  svg.innerHTML=o;
+}
+
+function streak(gi){
+  const c=COL(sOf(view[sel],gi));let n=0;
+  for(let i=sel;i>=0&&COL(sOf(view[i],gi))===c;i--)n++;
+  return n;
+}
+function caption(){
+  const q=view[sel],g=G[coh],s=sOf(q,g.i),cap=$('cap');
+  cap.textContent='';
+  const a=document.createElement('span');
+  a.textContent=`Tuần tới ${fd(q.t)} · ${money(q.p)} USD — ${g.n}: `;
+  const b=document.createElement('span');
+  b.style.color=COL(s);
+  b.textContent=s==null?'chưa có dữ liệu':`${LBL(s).toLowerCase()}`+(COL(s)===OUT?'':`, ${streak(g.i)} tuần liền`);
+  cap.append(a,b);
+}
+function bars(){
+  const q=view[sel];
+  $('when').textContent=`Trạng thái các nhóm ví tuần tới ${fd(q.t)}`;
+  $('bars').innerHTML=G.map(g=>{
+    const s=sOf(q,g.i),c=COL(s),pos=s==null?50:50+s*48;
+    const fill=s==null?'':`<div class="fill" style="left:${Math.min(50,pos)}%;width:${Math.abs(pos-50)}%;background:${c}"></div>`;
+    return `<div class="br"><div><b>${g.n}</b><small>${g.r}</small></div><div class="st" style="color:${c}">${LBL(s)}</div><div class="track">${fill}<span class="dot" style="left:${pos}%;color:${c}"></span></div></div>`;
+  }).join('');
+}
+function fixOrder(){
+  // tren man rong: ten | thanh | trang thai
+  const wide=matchMedia('(min-width:601px)').matches;
+  document.querySelectorAll('.br').forEach(r=>{const t=r.querySelector('.track'),s=r.querySelector('.st');if(wide)r.insertBefore(t,s);else r.appendChild(t)});
+}
+function select(i){sel=Math.max(0,Math.min(view.length-1,i));draw();caption();bars();fixOrder()}
+function setView(){
+  const start=RG[range][1]();
+  view=P.filter(q=>q.t>=start);
+  if(view.length<2)view=P.slice(-2);
+  $('ranges').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===range));
+  $('chips').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===coh));
+  select(view.length-1);
+}
+function ui(){
+  $('ranges').innerHTML=RG.map((r,i)=>`<button class="pill" data-i="${i}">${r[0]}</button>`).join('');
+  $('chips').innerHTML=G.map((g,i)=>`<button class="pill" data-i="${i}">${g.n}</button>`).join('');
+  $('ranges').onclick=e=>{const b=e.target.closest('button');if(b){range=+b.dataset.i;setView()}};
+  $('chips').onclick=e=>{const b=e.target.closest('button');if(b){const keep=view[sel]?.t;coh=+b.dataset.i;draw();caption();$('chips').querySelectorAll('button').forEach((x,i)=>x.setAttribute('aria-pressed',i===coh))}};
+  const svg=$('chart');let down=false;
+  const pick=e=>{if(!geo)return;const r=svg.getBoundingClientRect();select(Math.round((e.clientX-r.left-10)/(geo.w-20)*(view.length-1)))};
+  svg.addEventListener('pointerdown',e=>{down=true;svg.setPointerCapture(e.pointerId);pick(e)});
+  svg.addEventListener('pointermove',e=>{if(down||e.pointerType==='mouse')pick(e)});
+  svg.addEventListener('pointerup',()=>down=false);
+  svg.addEventListener('pointercancel',()=>down=false);
+  svg.addEventListener('keydown',e=>{if(e.key==='ArrowLeft'){select(sel-1);e.preventDefault()}if(e.key==='ArrowRight'){select(sel+1);e.preventDefault()}});
+  const ro=new ResizeObserver(draw);ro.observe(svg);
+  matchMedia('(min-width:601px)').addEventListener('change',fixOrder);
+  setView();
+}
+function summary(meta){
+  const q=P.at(-1),k=q.k;
+  $('kPrice').textContent=money(q.p)+' $';
+  if(k<0){$('kGom').textContent='–';$('lead').textContent='Chưa đủ dữ liệu cho tuần này. Cần ít nhất 2 mốc cách nhau trên 7 ngày.';}
+  else{
+    const st=G.map(g=>SC[k][g.i]),ng=st.filter(s=>s>=.15).length,nx=st.filter(s=>s<=-.15).length;
+    $('kGom').textContent=`${ng}/6`;
+    const big=G.slice(0,2).map(g=>`${g.n.toLowerCase()} ${LBL(SC[k][g.i]).toLowerCase()}`).join(', ');
+    const lead=$('lead');lead.textContent='';
+    const b=document.createElement('b');b.textContent=`Tuần tới ${fd(q.t)}: ${ng} nhóm đang gom, ${nx} nhóm đang xả.`;
+    lead.append(b,` Nhóm lớn nhất: ${big}. Theo dõi ${S.length} mốc dữ liệu từ ${fd(S[0].t)}.`);
+  }
+  $('kUpd').textContent=meta&&meta.updated?fd(ts(meta.updated)):fd(S.at(-1).t);
+  if(meta&&meta.sample)$('sample').style.display='block';
+}
+async function load(){
+  const get=u=>fetch(u,{cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);
+  const [c,p,m]=await Promise.all([get('data/cohorts.json'),get('data/price.json'),get('data/meta.json')]);
+  if(!Array.isArray(c)||!Array.isArray(p)||!c.length||p.length<2){$('lead').textContent='Chưa có dữ liệu. Hãy chạy fetch_data.py để tạo thư mục data/.';return}
+  S=c.filter(s=>Array.isArray(s.c)&&s.c.length===6).map(s=>({t:ts(String(s.d)),c:s.c.map(Number)})).filter(s=>!isNaN(s.t)).sort((a,b)=>a.t-b.t);
+  scores();
+  const now=Date.now();
+  P=p.map(([d,v])=>({t:Math.min(ts(String(d))+6*DAY,now),p:Number(v)})).filter(q=>!isNaN(q.t)&&q.p>0).sort((a,b)=>a.t-b.t);
+  P.forEach(q=>q.k=snapAt(q.t));
+  summary(m);
+  ui();
+}
+load();
+}
+</script>
+</body>
+</html>
