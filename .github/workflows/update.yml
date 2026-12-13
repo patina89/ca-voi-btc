@@ -1,0 +1,32 @@
+name: Cap nhat du lieu on-chain
+
+on:
+  schedule:
+    - cron: "17 1 * * *"   # moi ngay 08:17 gio Viet Nam
+  workflow_dispatch:
+    inputs:
+      backfill:
+        description: "Lay lich su tu Wayback Machine (chi can chay 1 lan dau)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Lay du lieu
+        run: python fetch_data.py ${{ inputs.backfill && '--backfill' || '' }}
+      - name: Luu vao repo
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add data
+          git diff --cached --quiet || git commit -m "Cap nhat du lieu $(date -u +%F)"
+          git push
