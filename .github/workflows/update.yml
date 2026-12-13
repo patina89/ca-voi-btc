@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       backfill:
-        description: "Lay lich su tu Wayback Machine (chi can chay 1 lan dau)"
+        description: "(khong con dung - lich su duoc lay dan moi ngay)"
         type: boolean
         default: false
 
@@ -22,7 +22,7 @@ jobs:
         with:
           python-version: "3.12"
       - name: Lay du lieu
-        run: python -u fetch_data.py ${{ inputs.backfill && '--backfill' || '' }}
+        run: python -u fetch_data.py --backfill
       - name: Luu vao repo
         run: |
           git config user.name "github-actions"
