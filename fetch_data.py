@@ -29,6 +29,7 @@ HEAD = {
 }
 # Nhom: 0 Tom <1 | 1 Cua 1-10 | 2 Ca 10-100 | 3 Ca map 100-1k | 4 Ca voi 1k-10k | 5 Khong lo >10k
 BOUNDS = [1, 10, 100, 1000, 10000]
+BACKFILL_MINUTES = 15   # moi lan chay chi lay lich su toi da 15 phut
 RANGE = re.compile(r"[\[\(]\s*([\d,\.]+)\s*-\s*([\d,\.]+)\s*[\)\]]")
 
 
@@ -117,16 +118,20 @@ def snapshot_today(snaps):
 def backfill(snaps):
     cdx = ("https://web.archive.org/cdx/search/cdx?url=bitinfocharts.com/top-100-richest-bitcoin-addresses.html"
            "&output=json&from=2014&filter=statuscode:200&collapse=timestamp:6&fl=timestamp")
-    rows = json.loads(get(cdx, 120))[1:]
+    rows = json.loads(get(cdx, 60))[1:]
     have = {s["d"][:7] for s in snaps}
     print("Wayback co", len(rows), "thang")
     added = 0
+    deadline = time.time() + BACKFILL_MINUTES * 60
     for (ts,) in rows:
+        if time.time() > deadline:
+            print("Het thoi gian cho lan nay; chay lai --backfill de lay tiep")
+            break
         day = f"{ts[:4]}-{ts[4:6]}-{ts[6:8]}"
         if day[:7] in have:
             continue
         try:
-            c = parse(get(f"https://web.archive.org/web/{ts}id_/{URL}", 90))
+            c = parse(get(f"https://web.archive.org/web/{ts}id_/{URL}", 30))
         except Exception as e:
             print("  loi", day, e)
             time.sleep(4)
